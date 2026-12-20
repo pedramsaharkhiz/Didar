@@ -1,4 +1,3 @@
-using Crm.Shared;
 using Dapper;
 using Microsoft.Data.SqlClient;
 
@@ -6,7 +5,7 @@ namespace Crm.Worker;
 
 public sealed class NotificationHandler(string connectionString) : IDeliveryHandler
 {
-    public async Task HandleAsync(DeliveryJob job, CancellationToken ct)
+    public async Task HandleAsync(long activityId, CancellationToken ct)
     {
         await using var connection = new SqlConnection(connectionString);
         await connection.OpenAsync(ct);
@@ -26,12 +25,12 @@ public sealed class NotificationHandler(string connectionString) : IDeliveryHand
                 SET Status = 'Succeeded', Attempts = Attempts + 1, CompletedAt = SYSUTCDATETIME(), LastError = NULL
                 WHERE ActivityId = @ActivityId AND Channel = 'Notification';
                 """,
-                new { job.ActivityId },
+                new { ActivityId = activityId },
                 transaction);
 
             await transaction.CommitAsync(ct);
         }
-        catch (SqlException ex) when (SqlErrors.IsUniqueViolation(ex))
+        catch (SqlException ex) when (ex.Number is 2601 or 2627)
         {
             await transaction.RollbackAsync(ct);
         }

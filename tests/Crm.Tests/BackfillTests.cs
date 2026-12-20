@@ -20,7 +20,8 @@ public sealed class BackfillTests(SqlServerFixture sql)
         await backfill.RunAsync();
         Assert.Equal(20_000, await TestData.CountAsync(db, DeliveryRows));
         await backfill.RunAsync();
-        await backfill.ResetCheckpointAsync();
+        await using (var connection = new SqlConnection(db))
+            await connection.ExecuteAsync("DELETE FROM dbo.migBackfillCheckpoint");
         await backfill.RunAsync();
 
         Assert.Equal(20_000, await TestData.CountAsync(db, DeliveryRows));

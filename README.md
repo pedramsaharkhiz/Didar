@@ -59,7 +59,6 @@ curl -i -X POST http://localhost:5080/api/activities -H "X-Tenant-Id: 1" -H "Con
 |---|---|
 | `migrate` | اجرای اسکریپت‌های `db/migrations` |
 | `backfill [batchSize]` | انتقال وضعیت ستون‌های قدیمی به `crmActivityDelivery`، از آخرین Checkpoint |
-| `backfill-restart` | اجرای Backfill از ردیف اول |
 | `verify` | بررسی صحت مهاجرت؛ در صورت مشکل exit code برابر ۱ |
 | `retry-failed` | برگرداندن Deliveryهای `Failed` به صف |
 | `contract` | حذف ستون‌های قدیمی (`db/contract`)؛ بازگشت‌ناپذیر |
@@ -93,7 +92,6 @@ dotnet test
 | `src/Crm.Api` | endpoint ثبت Activity (`Activities/ActivityService.cs`) |
 | `src/Crm.Worker` | برداشتن کارها از دیتابیس و تلاش دوباره (`DeliveryWorker`)، ساخت اعلان (`NotificationHandler`) و ارسال Webhook (`WebhookHandler`) |
 | `src/Crm.Migrator` | دستورهای جدول بالا |
-| `src/Crm.Shared` | تشخیص خطای یکتایی SQL Server |
 | `db/migrations` | اسکریپت‌های مرحله‌ی Expand؛ همه دوباره‌اجراشدنی هستند |
 | `db/contract` | حذف ستون‌های قدیمی؛ خودکار اجرا نمی‌شود |
 | `tests/Crm.Tests` | تست‌های یکپارچه روی SQL Server واقعی |

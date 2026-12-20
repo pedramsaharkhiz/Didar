@@ -12,12 +12,12 @@ public sealed class NotificationHandlerTests(SqlServerFixture sql)
         var db = await sql.CreateMigratedDatabaseAsync();
         var contactId = await TestData.CreateContactAsync(db, tenantId: 1);
         var registered = await new ActivityService(db).RegisterAsync(1, new RegisterActivityRequest(contactId, "Call", "key-1"));
-        var job = new DeliveryJob(registered.ActivityId!.Value, TenantId: 1, Attempts: 0);
+        var activityId = registered.ActivityId!.Value;
         var handler = new NotificationHandler(db);
 
-        await handler.HandleAsync(job, CancellationToken.None);
-        await handler.HandleAsync(job, CancellationToken.None);
-        await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => handler.HandleAsync(job, CancellationToken.None)));
+        await handler.HandleAsync(activityId, CancellationToken.None);
+        await handler.HandleAsync(activityId, CancellationToken.None);
+        await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => handler.HandleAsync(activityId, CancellationToken.None)));
 
         Assert.Equal(1, await TestData.CountAsync(db, "SELECT COUNT(*) FROM dbo.crmNotification"));
         Assert.Equal(1, await TestData.CountAsync(db,

@@ -16,13 +16,10 @@ switch (command)
         return 0;
 
     case "backfill":
-    case "backfill-restart":
         var backfill = new Backfill(connectionString, Console.WriteLine)
         {
             BatchSize = args.Length > 1 ? int.Parse(args[1]) : 2000,
         };
-        if (command == "backfill-restart")
-            await backfill.ResetCheckpointAsync();
         await backfill.RunAsync();
         Console.WriteLine("Backfill done. Run `verify` next.");
         return 0;
@@ -54,6 +51,6 @@ switch (command)
         return 0;
 
     default:
-        Console.WriteLine("Commands: migrate | backfill [batchSize] | backfill-restart | verify | retry-failed | contract | seed [count]");
+        Console.WriteLine("Commands: migrate | backfill [batchSize] | verify | retry-failed | contract | seed [count]");
         return 1;
 }

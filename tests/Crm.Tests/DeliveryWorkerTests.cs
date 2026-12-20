@@ -42,7 +42,7 @@ public sealed class DeliveryWorkerTests(SqlServerFixture sql)
             var batches = await Task.WhenAll(workerA.ClaimBatchAsync(), workerB.ClaimBatchAsync());
             if (batches.All(b => b.Count == 0))
                 break;
-            claimed.AddRange(batches.SelectMany(b => b).Select(job => job.ActivityId));
+            claimed.AddRange(batches.SelectMany(b => b));
         }
 
         Assert.Equal(100, claimed.Count);
@@ -84,6 +84,6 @@ public sealed class DeliveryWorkerTests(SqlServerFixture sql)
 
     private sealed class FailingHandler : IDeliveryHandler
     {
-        public Task HandleAsync(DeliveryJob job, CancellationToken ct) => throw new HttpRequestException("Receiver is down");
+        public Task HandleAsync(long activityId, CancellationToken ct) => throw new HttpRequestException("Receiver is down");
     }
 }

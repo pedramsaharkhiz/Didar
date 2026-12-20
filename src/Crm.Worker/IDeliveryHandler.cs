@@ -2,5 +2,5 @@ namespace Crm.Worker;
 
 public interface IDeliveryHandler
 {
-    Task HandleAsync(DeliveryJob job, CancellationToken ct);
+    Task HandleAsync(long activityId, CancellationToken ct);
 }

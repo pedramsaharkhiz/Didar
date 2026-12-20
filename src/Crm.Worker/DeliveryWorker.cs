@@ -9,7 +9,7 @@ public sealed class DeliveryWorker(string channel, IDeliveryHandler handler, str
     public const int MaxAttempts = 5;
     private const int BatchSize = 20;
     private const int LeaseSeconds = 300;
-    private const int MaxRetryDelaySeconds = 300;
+    private const int RetryDelaySeconds = 30;
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -33,51 +33,49 @@ public sealed class DeliveryWorker(string channel, IDeliveryHandler handler, str
 
     public async Task<int> RunOnceAsync(CancellationToken ct = default)
     {
-        var jobs = await ClaimBatchAsync(ct);
+        var activityIds = await ClaimBatchAsync(ct);
 
-        foreach (var job in jobs)
+        foreach (var activityId in activityIds)
         {
             try
             {
-                await handler.HandleAsync(job, ct);
+                await handler.HandleAsync(activityId, ct);
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                logger.LogWarning(ex, "{Channel} delivery for activity {ActivityId} failed", channel, job.ActivityId);
-                await RecordFailureAsync(job, ex);
+                logger.LogWarning(ex, "{Channel} delivery for activity {ActivityId} failed", channel, activityId);
+                await RecordFailureAsync(activityId, ex);
             }
         }
 
-        return jobs.Count;
+        return activityIds.Count;
     }
 
-    public async Task<IReadOnlyList<DeliveryJob>> ClaimBatchAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<long>> ClaimBatchAsync(CancellationToken ct = default)
     {
         await using var connection = new SqlConnection(connectionString);
         await connection.OpenAsync(ct);
 
-        var jobs = await connection.QueryAsync<DeliveryJob>(
+        var activityIds = await connection.QueryAsync<long>(
             """
             WITH next AS
             (
-                SELECT TOP (@BatchSize) ActivityId, TenantId, Attempts, NextAttemptAt
+                SELECT TOP (@BatchSize) ActivityId, NextAttemptAt
                 FROM dbo.crmActivityDelivery WITH (UPDLOCK, READPAST, ROWLOCK)
                 WHERE Channel = @Channel AND Status = 'Pending' AND NextAttemptAt <= SYSUTCDATETIME()
                 ORDER BY NextAttemptAt
             )
             UPDATE next
             SET NextAttemptAt = DATEADD(SECOND, @LeaseSeconds, SYSUTCDATETIME())
-            OUTPUT inserted.ActivityId, inserted.TenantId, inserted.Attempts;
+            OUTPUT inserted.ActivityId;
             """,
             new { BatchSize, Channel = channel, LeaseSeconds });
 
-        return jobs.ToList();
+        return activityIds.ToList();
     }
 
-    private async Task RecordFailureAsync(DeliveryJob job, Exception ex)
+    private async Task RecordFailureAsync(long activityId, Exception ex)
     {
-        var delaySeconds = (int)Math.Min(Math.Pow(2, job.Attempts + 1), MaxRetryDelaySeconds);
-
         await using var connection = new SqlConnection(connectionString);
         await connection.ExecuteAsync(
             """
@@ -85,9 +83,9 @@ public sealed class DeliveryWorker(string channel, IDeliveryHandler handler, str
             SET Attempts = Attempts + 1,
                 LastError = LEFT(@Error, 1000),
                 Status = CASE WHEN Attempts + 1 >= @MaxAttempts THEN 'Failed' ELSE Status END,
-                NextAttemptAt = DATEADD(SECOND, @DelaySeconds, SYSUTCDATETIME())
+                NextAttemptAt = DATEADD(SECOND, @RetryDelaySeconds, SYSUTCDATETIME())
             WHERE ActivityId = @ActivityId AND Channel = @Channel AND Status = 'Pending';
             """,
-            new { job.ActivityId, Channel = channel, Error = ex.Message, MaxAttempts, DelaySeconds = delaySeconds });
+            new { ActivityId = activityId, Channel = channel, Error = ex.Message, MaxAttempts, RetryDelaySeconds });
     }
 }

@@ -60,10 +60,4 @@ public sealed class Backfill(string connectionString, Action<string>? log = null
             await Task.Delay(PauseBetweenBatches, ct);
         }
     }
-
-    public async Task ResetCheckpointAsync()
-    {
-        await using var connection = new SqlConnection(connectionString);
-        await connection.ExecuteAsync("DELETE FROM dbo.migBackfillCheckpoint WHERE Name = @Name", new { Name = CheckpointName });
-    }
 }

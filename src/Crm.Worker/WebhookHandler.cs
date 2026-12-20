@@ -6,26 +6,26 @@ namespace Crm.Worker;
 
 public sealed class WebhookHandler(string connectionString, HttpClient httpClient, string webhookUrl) : IDeliveryHandler
 {
-    public async Task HandleAsync(DeliveryJob job, CancellationToken ct)
+    public async Task HandleAsync(long activityId, CancellationToken ct)
     {
         await using var connection = new SqlConnection(connectionString);
         await connection.OpenAsync(ct);
 
         var status = await connection.ExecuteScalarAsync<string?>(
             "SELECT Status FROM dbo.crmActivityDelivery WHERE ActivityId = @ActivityId AND Channel = 'Webhook'",
-            new { job.ActivityId });
+            new { ActivityId = activityId });
         if (status == "Succeeded")
             return;
 
         var activity = await connection.QuerySingleAsync<ActivityPayload>(
             "SELECT Id AS ActivityId, TenantId, ContactId, Title, CreatedAt FROM dbo.crmActivity WHERE Id = @ActivityId",
-            new { job.ActivityId });
+            new { ActivityId = activityId });
 
         using var request = new HttpRequestMessage(HttpMethod.Post, webhookUrl)
         {
             Content = JsonContent.Create(activity),
         };
-        request.Headers.Add("Idempotency-Key", $"activity-{job.ActivityId}");
+        request.Headers.Add("Idempotency-Key", $"activity-{activityId}");
 
         using var response = await httpClient.SendAsync(request, ct);
         response.EnsureSuccessStatusCode();
@@ -39,7 +39,7 @@ public sealed class WebhookHandler(string connectionString, HttpClient httpClien
             SET Status = 'Succeeded', Attempts = Attempts + 1, CompletedAt = SYSUTCDATETIME(), LastError = NULL
             WHERE ActivityId = @ActivityId AND Channel = 'Webhook';
             """,
-            new { job.ActivityId }, transaction);
+            new { ActivityId = activityId }, transaction);
         await transaction.CommitAsync(ct);
     }
 

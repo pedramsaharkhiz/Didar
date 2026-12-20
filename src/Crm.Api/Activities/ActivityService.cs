@@ -1,4 +1,3 @@
-using Crm.Shared;
 using Dapper;
 using Microsoft.Data.SqlClient;
 
@@ -58,12 +57,14 @@ public sealed class ActivityService(string connectionString)
             await transaction.CommitAsync();
             return new RegisterResult(RegisterStatus.Created, activityId, createdAt);
         }
-        catch (SqlException ex) when (SqlErrors.IsUniqueViolation(ex))
+        catch (SqlException ex) when (IsUniqueViolation(ex))
         {
             await transaction.RollbackAsync();
             return await FindExistingAsync(connection, tenantId, request);
         }
     }
+
+    private static bool IsUniqueViolation(SqlException ex) => ex.Number is 2601 or 2627;
 
     private static async Task<RegisterResult> FindExistingAsync(SqlConnection connection, int tenantId, RegisterActivityRequest request)
     {
