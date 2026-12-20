@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Crm.Api/Crm.Api.csproj" />
+    <Project Path="src/Crm.Migrator/Crm.Migrator.csproj" />
+    <Project Path="src/Crm.Shared/Crm.Shared.csproj" />
+    <Project Path="src/Crm.Worker/Crm.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Crm.Tests/Crm.Tests.csproj" />
+  </Folder>
+</Solution>
